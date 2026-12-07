@@ -220,7 +220,7 @@ class Incidents(unittest.TestCase):
         self.assertEqual(self.count(), 1)
         n.enqueue(self.db, "other_warning", "TEST", "WARNING", "other", 1)
         claimed = n._claim(self.db, 1420)
-        self.assertIn("СРОЧНО", claimed["message"])
+        self.assertTrue(claimed["message"].startswith("🔴 TEST · disk.data · "))
 
     def test_observation_gap_restarts_confirmation(self):
         self.observe(self.bad,1000)
