@@ -197,11 +197,15 @@ def observe(db: sqlite3.Connection, o: Observation, now: float, origin: str, run
             if worsened and pending:
                 db.execute("DELETE FROM outbound WHERE event_key=? AND sent_at IS NULL", (previous,))
                 pending = False
-            due = s.get("notified") is None or now - s["notified"] >= 86400 or worsened
+            last_sent = s.get("notified")
+            reminder = last_sent is not None and now - last_sent >= 86400 and o.code != "ups_unknown"
+            telemetry_replaced = s.get("sent_code") == "ups_unknown" and o.code != "ups_unknown"
+            due = last_sent is None or reminder or worsened or telemetry_replaced
             if ready and not pending and due:
                 event = ("critical_" if o.level == "critical" else "warning_") + uuid.uuid4().hex
                 outbox._enqueue_tx(db, event, message(origin, o), now)
                 s["event"] = event
+                s["sent_code"] = o.code
                 if s.get("peak_level") != "critical":
                     s["peak_level"] = o.level
                 action = "incident_queued"
