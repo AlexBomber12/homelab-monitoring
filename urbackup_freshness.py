@@ -26,18 +26,18 @@ def observations(report_path, expected, paused, now):
                 rows.append(item(key, "warning", "client_missing", f"{name}: клиент отсутствует в отчёте UrBackup"))
                 continue
             last = c["last_file_backup"]
-            age = c["age_hours"]
+            flag = c.get("file_ok")
             pause = paused.get(ident)
             if pause and last == pause:
                 rows.append(item(key, "idle", "repair_pause", f"{name}: ремонт"))
-            elif type(age) is not int or age < 0:
-                rows.append(item(key, "warning", "age_unknown", f"{name}: возраст копии неизвестен"))
-            elif age >= 48:
+            elif type(flag) is not int or flag not in (0, 1):
+                rows.append(item(key, "warning", "status_unknown", f"{name}: UrBackup не определил статус файловых копий"))
+            elif flag == 0:
                 date = datetime.fromisoformat(last).strftime("%d.%m") if last else None
                 title = f"последняя копия {date}" if date else "ещё нет копии"
-                rows.append(item(key, "warning", "file_overdue", f"{name}: UrBackup, {title} (порог 48 ч)"))
+                rows.append(item(key, "warning", "file_overdue", f"{name}: UrBackup, {title} (file_ok=0)"))
             else:
-                rows.append(item(key, "ok", "within_window", name))
+                rows.append(item(key, "ok", "file_ok", name))
         return rows
     except (OSError, ValueError, TypeError, KeyError, OverflowError):
         return [item(source, "warning", "report_unavailable", "UrBackup: нет свежего отчёта")]
