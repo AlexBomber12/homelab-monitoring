@@ -250,7 +250,7 @@ class Incidents(unittest.TestCase):
 
     def test_backup_receipt_survives_a_new_running_invocation_and_restart(self):
         config = {"ups_name": "fixture", "storage": [], "frontends": [], "kernel_devices": {},
-                  "backup": {"initial_last_success": 1000, "max_age_seconds": 172800},
+                  "backup": {"unit": "example.service", "initial_last_success": 1000, "max_age_seconds": 172800},
                   "connect_address": "127.0.0.1", "expected_dns": "127.0.0.1"}
         with patch.object(s, "nut", return_value={"available": True, "ups.status": ["OL"]}), \
              patch.object(s, "kernel_errors", return_value={"available": True, "devices": {}}), \

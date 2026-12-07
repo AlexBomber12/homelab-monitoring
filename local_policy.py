@@ -21,6 +21,7 @@ class Observation:
     evidence: str
     delay: int = 300
     recoverable: bool = True
+    resource: str = ""
 
 
 def ups(key: str, data: dict) -> Observation:
@@ -73,17 +74,20 @@ def storage(key: str, data: dict, limits: dict) -> list[Observation]:
                         f"available={free // 2**30} GiB", delay)]
 
 
-def backup(key: str, data: dict, now: float, max_age: int) -> Observation:
+def backup(key: str, data: dict, now: float, max_age: int, unit: str = "") -> Observation:
+    resource = unit.removesuffix(".service") or "облачный бэкап"
     success = data.get("last_success")
     if not data.get("source_verified") or type(success) not in (int, float) or not math.isfinite(success) or success > now + 60:
         return Observation(key, "warning", "backup_unverified", "не удаётся подтвердить успешную облачную копию",
                            "Свежесть настроенной копии неизвестна; сохранность остальных данных этим заданием не проверяется.",
-                           "backup: no trusted completion receipt", 900)
+                           "backup: no trusted completion receipt", 900, resource=resource)
     if now - success > max_age:
-        return Observation(key, "warning", "backup_stale", "облачная копия давно не обновлялась",
+        hours = int((now - success) // 3600)
+        age = f"{hours // 24} д." if hours >= 72 else f"{hours} ч"
+        return Observation(key, "warning", "backup_stale", f"последний успех {age} назад (порог {max_age / 3600:g} ч)",
                            "Нет подтверждённого успешного завершения задания за допустимый интервал.",
-                           f"last_success={datetime.fromtimestamp(success, UTC).isoformat(timespec='minutes')}; age_hours={int((now-success)//3600)}", 300)
-    return Observation(key, "ok", "backup_fresh", "облачная копия", "", "")
+                           f"last_success={datetime.fromtimestamp(success, UTC).isoformat(timespec='minutes')}; age_hours={hours}", 300, resource=resource)
+    return Observation(key, "ok", "backup_fresh", "облачная копия", "", "", resource=resource)
 
 
 def frontend(key: str, data: dict, expected_ip: str) -> list[Observation]:
@@ -129,13 +133,15 @@ def frontend_group(items: list[tuple[str, dict]], expected_ip: str) -> list[Obse
     return rows
 
 
-def message(origin: str, observation: Observation, now: float, runbook: str) -> str:
-    priority = "СРОЧНО" if observation.level == "critical" else "Требует внимания"
-    return (f"{priority} — {origin}: {observation.title}.\n{observation.consequence}\n"
-            "Проверка не меняет настройки оборудования и не перезапускает службы.\n"
-            "Передайте сообщение в ChatGPT для проверки и безопасного плана действий.\n"
-            f"Диагностика: {observation.key} / {observation.code}; {datetime.fromtimestamp(now, UTC).isoformat(timespec='seconds')}; {observation.evidence}\n"
-            f"Инструкция: {runbook}")
+def message(origin: str, observation: Observation, *, recovered: bool = False) -> str:
+    resource = observation.resource or observation.key
+    if resource.startswith("web."):
+        host, _, check = resource[4:].rpartition(".")
+        resource = f"{host} {check.upper()}"
+    if recovered:
+        return f"✅ {origin} · {resource} · восстановлено"
+    priority = "🔴" if observation.level == "critical" else "⚠️"
+    return f"{priority} {origin} · {resource} · {observation.title}"
 
 
 def observe(db: sqlite3.Connection, o: Observation, now: float, origin: str, runbook: str) -> str:
@@ -169,9 +175,7 @@ def observe(db: sqlite3.Connection, o: Observation, now: float, origin: str, run
                     recovery = s.get("recovery")
                     if not recovery:
                         recovery = "recovered_" + uuid.uuid4().hex
-                        outbox._enqueue_tx(db, recovery, f"{origin}: ранее сообщённая проблема {o.key} устранена.\n"
-                                           "Действие по предыдущему уведомлению больше не требуется.\n"
-                                           f"Инструкция: {runbook}", now)
+                        outbox._enqueue_tx(db, recovery, message(origin, o, recovered=True), now)
                         s["recovery"] = recovery
                         action = "recovery_queued"
                     recovered = db.execute("SELECT sent_at FROM outbound WHERE event_key=?", (recovery,)).fetchone()
@@ -196,7 +200,7 @@ def observe(db: sqlite3.Connection, o: Observation, now: float, origin: str, run
             due = s.get("notified") is None or now - s["notified"] >= 86400 or worsened
             if ready and not pending and due:
                 event = ("critical_" if o.level == "critical" else "warning_") + uuid.uuid4().hex
-                outbox._enqueue_tx(db, event, message(origin, o, now, runbook), now)
+                outbox._enqueue_tx(db, event, message(origin, o), now)
                 s["event"] = event
                 if s.get("peak_level") != "critical":
                     s["peak_level"] = o.level

@@ -257,7 +257,7 @@ def _send(token: str, chat_id: int, message: str) -> tuple[bool, int, str]:
     url = f"https://api.telegram.org/bot{token}/sendMessage"
     req = urllib.request.Request(
         url,
-        data=json.dumps({"chat_id": chat_id, "text": message}).encode("utf-8"),
+        data=json.dumps({"chat_id": chat_id, "text": message, "link_preview_options": {"is_disabled": True}}).encode("utf-8"),
         headers={"Content-Type": "application/json"},
         method="POST",
     )
