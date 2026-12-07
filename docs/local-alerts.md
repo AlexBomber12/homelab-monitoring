@@ -81,7 +81,10 @@ returns freshness, counters and safe observation codes, not credentials or full 
 A stale report does not prove the observer is healthy. `pending_events` can indicate
 delivery backlog; no messages during healthy operation is expected.
 
-Forward the notification and this runbook to the next troubleshooting chat. First
+Telegram shows severity, host, resource and symptom on one line. Backup age and
+the configured threshold appear in stale-backup messages. Recovery names the same
+resource. Telegram link previews are disabled. For troubleshooting, use the
+status report and this runbook. First
 check facts and timestamps. Do not delete files, change disks, reboot, force a backup
 or renew certificates as an automatic response to an alert. Kernel diagnostics must
 keep private filenames out of Telegram and reports.

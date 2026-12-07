@@ -41,7 +41,7 @@ def collect(config: dict, db: sqlite3.Connection, now: float) -> list[policy.Obs
         if backup_data.get("source_verified"):
             db.execute("INSERT OR REPLACE INTO local_receipts VALUES ('backup',?)", (last,))
         backup_data["last_success"] = last
-        rows.append(policy.backup("backup.cloud", backup_data, now, config["backup"]["max_age_seconds"]))
+        rows.append(policy.backup("backup.cloud", backup_data, now, config["backup"]["max_age_seconds"], config["backup"]["unit"]))
     else:
         rows.append(policy.Observation("backup.cloud", "idle", "backup_not_configured", "источник резервного копирования не настроен", "", ""))
     expires = []

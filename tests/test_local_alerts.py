@@ -220,7 +220,7 @@ class Incidents(unittest.TestCase):
         self.assertEqual(self.count(), 1)
         n.enqueue(self.db, "other_warning", "TEST", "WARNING", "other", 1)
         claimed = n._claim(self.db, 1420)
-        self.assertIn("СРОЧНО", claimed["message"])
+        self.assertTrue(claimed["message"].startswith("🔴 TEST · disk.data · "))
 
     def test_observation_gap_restarts_confirmation(self):
         self.observe(self.bad,1000)
@@ -250,7 +250,7 @@ class Incidents(unittest.TestCase):
 
     def test_backup_receipt_survives_a_new_running_invocation_and_restart(self):
         config = {"ups_name": "fixture", "storage": [], "frontends": [], "kernel_devices": {},
-                  "backup": {"initial_last_success": 1000, "max_age_seconds": 172800},
+                  "backup": {"unit": "example.service", "initial_last_success": 1000, "max_age_seconds": 172800},
                   "connect_address": "127.0.0.1", "expected_dns": "127.0.0.1"}
         with patch.object(s, "nut", return_value={"available": True, "ups.status": ["OL"]}), \
              patch.object(s, "kernel_errors", return_value={"available": True, "devices": {}}), \
